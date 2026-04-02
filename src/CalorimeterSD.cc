@@ -66,7 +66,9 @@
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
-static const G4double ZCRFrontSurf = 273.515 * cm;
+//static const G4double ZCRFrontSurf = 273.515 * cm;
+//static const G4double ZCRFrontSurf = (295.00 + 0.0) * cm;
+static const G4double ZCRFrontSurf = 6225.522 * mm + -300.0 * cm + 89.0 * mm;
 //static const G4double ZCRBackSurf = ZCRFrontSurf + 18.0 * cm;
 static const G4double ZLGFrontSurf = ZCRFrontSurf - 9.73 * cm;
 static const G4double ZLGBackSurf = ZLGFrontSurf + 45.0 * cm;
@@ -170,6 +172,8 @@ G4bool CalorimeterSD::ProcessHits(G4Step *aStep, G4TouchableHistory *)
 
     G4ThreeVector OutPos = postStepPoint->GetPosition();
     G4ThreeVector OutMom = postStepPoint->GetMomentum();
+    
+    G4ThreeVector VertexPos = theTrack->GetVertexPosition();
 
     G4double InZ = (InPos.z() + OutPos.z()) / 2.0;
     G4double InBeta = preStepPoint->GetBeta();
@@ -221,7 +225,7 @@ G4bool CalorimeterSD::ProcessHits(G4Step *aStep, G4TouchableHistory *)
             G4double factor = fInterpolator->Eval(depth);
 
             if (std::isnan(factor))
-                G4cout << factor << " " << depth << G4endl;
+                G4cout << factor << " hhh " << depth << G4endl;
 
             Edep = Edep * factor;
             StepLength = aStep->GetStepLength();
@@ -265,6 +269,7 @@ G4bool CalorimeterSD::ProcessHits(G4Step *aStep, G4TouchableHistory *)
         aHit->SetInMom(InMom);
         aHit->SetOutPos(OutPos);
         aHit->SetOutMom(OutMom);
+        aHit->SetVertexPos(VertexPos);
         aHit->SetTime(Time);
         aHit->SetEdep(Edep);
         aHit->SetTrackLength(StepLength);
@@ -321,6 +326,9 @@ void CalorimeterSD::EndOfEvent(G4HCofThisEvent *HCE)
         fX[i] = aHit->GetInPos().x();
         fY[i] = aHit->GetInPos().y();
         fZ[i] = aHit->GetInPos().z();
+        fVX[i] = aHit->GetVertexPos().x();
+        fVY[i] = aHit->GetVertexPos().y();
+        fVZ[i] = aHit->GetVertexPos().z();
         fMomentum[i] = aHit->GetInMom().mag();
         fTheta[i] = aHit->GetInMom().theta();
         fPhi[i] = aHit->GetInMom().phi();

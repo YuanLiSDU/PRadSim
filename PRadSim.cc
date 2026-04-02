@@ -254,11 +254,12 @@ int main(int argc, char **argv)
         // Initialize visualization
         G4VisManager *visManager = new G4VisExecutive;
         visManager->Initialize();
+	std::cout << "init " << physics_list << " !!!" << std::endl;
 #endif
 
 #ifdef G4UI_USE
         G4UIExecutive *ui = new G4UIExecutive(argc, argv);
-
+std::cout << "init UI" << physics_list << " !!!" << std::endl;
 #ifdef G4VIS_USE
         UImanager->ApplyCommand("/control/execute init_vis.mac");
 #endif

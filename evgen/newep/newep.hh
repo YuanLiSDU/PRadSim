@@ -141,36 +141,30 @@ inline double Pow6(double arg) // arg^6
 
 double GEp(double q2)
 {
-    const double a11 = 2.90966;
-    const double a12 = -1.11542229;
-    const double a13 = 3.866171e-2;
-    const double b11 = 14.5187212;
-    const double b12 = 40.88333;
-    const double b13 = 99.999998;
-    const double b14 = 4.579e-5;
-    const double b15 = 10.3580447;
+    const double a11_K = -0.24; // Electric form factor
+    const double b11_K = 10.98;
+    const double b12_K = 12.82;
+    const double b13_K = 21.97;
+
 
     double t = q2 / (4.0 * M2); // Tau
 
-    return (1.0 + a11 * t + a12 * Pow2(t) + a13 * Pow3(t)) / (1.0 + b11 * t + b12 * Pow2(t) + b13 * Pow3(t) + b14 * Pow4(t) + b15 * Pow5(t));
+    return (1. + a11_K*t)/(1. + b11_K*t + b12_K*Pow2(t) + b13_K*Pow3(t));
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 double GMp(double q2)
 {
-    const double a21 = -1.43573;
-    const double a22 = 1.19052066;
-    const double a23 = 2.5455841e-1;
-    const double b21 = 9.70703681;
-    const double b22 = 3.7357e-4;
-    const double b23 = 6.0e-8;
-    const double b24 = 9.9527277;
-    const double b25 = 12.7977739;
+    const double a21_K = 0.12; // Magnetic form factor
+    const double b21_K = 10.97;
+    const double b22_K = 18.86;
+    const double b23_K = 6.55;
+
 
     double t = q2 / (4.0 * M2); // Tau
 
-    return mu * (1.0 + a21 * t + a22 * Pow2(t) + a23 * Pow3(t)) / (1.0 + b21 * t + b22 * Pow2(t) + b23 * Pow3(t) + b24 * Pow4(t) + b25 * Pow5(t));
+    return mu*(1. + a21_K*t)/(1. + b21_K*t + b22_K*Pow2(t) + b23_K*Pow3(t));
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......

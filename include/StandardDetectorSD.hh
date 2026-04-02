@@ -42,7 +42,7 @@
 
 #include "G4String.hh"
 
-#define MaxNHits 300
+#define MaxNHits 1500
 
 class G4HCofThisEvent;
 class G4Step;
@@ -80,12 +80,19 @@ protected:
     double fX[MaxNHits];
     double fY[MaxNHits];
     double fZ[MaxNHits];
+    double fXOut[MaxNHits];
+    double fYOut[MaxNHits];
+    double fZOut[MaxNHits];
     double fMomentum[MaxNHits];
     double fTheta[MaxNHits];
     double fPhi[MaxNHits];
     double fTime[MaxNHits];
     double fEdep[MaxNHits];
     double fTrackL[MaxNHits];
+    
+    double fVX[MaxNHits];
+    double fVY[MaxNHits];
+    double fVZ[MaxNHits];
 };
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......

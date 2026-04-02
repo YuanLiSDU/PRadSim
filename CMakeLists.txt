@@ -4,6 +4,14 @@
 cmake_minimum_required(VERSION 2.6 FATAL_ERROR)
 project(PRadSim)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -luuid")
+
+add_compile_definitions(G4VIS_USE)
+add_compile_definitions(G4UI_USE)
+
 #----------------------------------------------------------------------------
 # Find Geant4 package, activating all available UI and Vis drivers by default
 # You can set WITH_GEANT4_UIVIS to OFF via the command line or ccmake/cmake-gui to build a batch mode only executable
@@ -58,3 +66,4 @@ foreach(_file ${PRADSIM_RESOURCE_FILES})
     COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/${_file} ${PROJECT_BINARY_DIR}/${_file}
   )
 endforeach()
+

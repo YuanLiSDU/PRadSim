@@ -17,14 +17,15 @@
 #include "evio.h"
 
 #include "PRadEventStruct.h"
+#include "TFile.h"
+#include "TTree.h"
 
 #include <string>
 #include <vector>
 
+#define T_BLOCKS 2156
 #define NModules 1728
-#define TRIGGER_THRESHOLD 500 // MeV
-
-#define T_BLOCKS 2156 // for MC Calibration
+#define TRIGGER_THRESHOLD 0 // MeV
 
 class PRadClusterProfile;
 class PRadHyCalModule;
@@ -37,7 +38,7 @@ class TChain;
 class HyCalDigitization : public StandardDigiBase
 {
 public:
-    HyCalDigitization(const std::string &abbrev, const std::string &path, int run, int smearMode);
+    HyCalDigitization(const std::string &abbrev, const std::string &path, double ebeam, int smearMode, int pedData);
     virtual ~HyCalDigitization();
 
     void RegisterData(TChain *t);
@@ -52,10 +53,11 @@ private:
 
     int addRocData(uint32_t *buffer, int roc_id, int base_index);
     void FillBuffer(uint32_t *buffer, const PRadHyCalModule &module, double edep);
-
-    void LoadMCCaliConst(double energy);
+    
+    void LoadMCCaliConst();
 
     int fDMethod;
+    double fBeamEnergy;
 
     double fTotalEdep;
     double fModuleEdep[NModules];
@@ -68,11 +70,17 @@ private:
 
     PRadHyCalSystem *fHyCal;
     PRadClusterProfile *fProfile;
-
+    
     int    fSmearMode;
     double fMCCaliConst[T_BLOCKS];
     double fMCCaliSigma[T_BLOCKS];
     double fResoPar[T_BLOCKS][3];
+    
+    int fPedData;
+    int fPedEntry;
+    UShort_t fModulePed[T_BLOCKS];
+    TFile* fPedFile;
+    TTree* fPedTree;
 };
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......

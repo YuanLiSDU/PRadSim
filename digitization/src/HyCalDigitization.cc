@@ -23,10 +23,23 @@
 #include "TChain.h"
 #include "TMath.h"
 #include "TRandom2.h"
+#include "TF1.h"
 
 #include <ctime>
 #include <string>
 #include <vector>
+#include <algorithm>
+
+Double_t asyGaussian(Double_t* x, Double_t* par)
+{
+    Double_t t = x[0];
+    if (t < par[0]){
+        return exp(-pow((t-par[0])/(sqrt(2.)*par[1]), 2));
+    }
+    else return exp(-pow((t-par[0])/(sqrt(2.)*par[2]), 2));
+}
+
+static TF1* asyGaussFunc = new TF1("asyGaussFunc", asyGaussian, -1000, 1000., 3);
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
@@ -34,25 +47,36 @@ static TRandom2 *RandGen = new TRandom2();
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
-HyCalDigitization::HyCalDigitization(const std::string &abbrev, const std::string &path, int run, int smearMode) : StandardDigiBase(abbrev), fDMethod(0)
+bool SortForID(PRadHyCalModule* a, PRadHyCalModule* b){
+    return a->GetID() < b->GetID();
+}
+
+
+HyCalDigitization::HyCalDigitization(const std::string &abbrev, const std::string &path, double ebeam, int smearMode, int pedData) 
+: StandardDigiBase(abbrev), fDMethod(0), fBeamEnergy(ebeam), fSmearMode(smearMode), fPedData(pedData)
 {
-    RandGen->SetSeed((UInt_t)time(NULL));
+    //RandGen->SetSeed((UInt_t)time(NULL));
+    gRandom->SetSeed((UInt_t)time(NULL));
+    RandGen->SetSeed(1);
+    asyGaussFunc->SetParameters(1., 1., 1.);
+    asyGaussFunc->SetNpx(500);
 
     fHyCal = new PRadHyCalSystem(path);
-    fHyCal->GetDetector()->SortModuleList();
-    fHyCal->ChooseRun(run);
 
     fModuleList = fHyCal->GetModuleList();
+    std::sort(fModuleList.begin(), fModuleList.end(), SortForID);
 
     if (fModuleList.size() != NModules)
         std::cout << "ERROR: number of modules do not match" << std::endl;
 
     fModuleHitList.clear();
 
-    for (auto &module : fModuleList)
+    for (auto &module : fModuleList){
+	//std::cout<<module->GetID()<<std::endl;
+        //fModuleHitList.push_back(ModuleHit(module->GetID(), module->GetGeometry(), module->GetLayout(), 0, false));
         fModuleHitList.emplace_back(module, module->GetID(), 0, false);
-
-    fProfile = fHyCal->GetReconstructor()->GetProfile();
+    }
+    //fProfile = &PRadClusterProfile::Instance();
 
     fTotalEdep = 0;
 
@@ -60,10 +84,20 @@ HyCalDigitization::HyCalDigitization(const std::string &abbrev, const std::strin
         fModuleEdep[i] = 0;
         fModuleTrackL[i] = 0;
     }
-
-    fSmearMode = smearMode;
-    double energy = (run > 1345) ? 2142 : 1097;
-    LoadMCCaliConst(energy);
+    
+    LoadMCCaliConst();
+    
+    if (fPedData){
+        if (ebeam > 1500.){
+            fPedFile = new TFile("./database/norm_ped_1443.root" ,"READ");
+        }else{
+            fPedFile = new TFile("./database/norm_ped_1288.root" ,"READ");
+        }
+        
+        fPedTree = (TTree*)fPedFile->Get("T");
+        fPedTree->SetBranchAddress("PedEvent", fModulePed);
+        fPedEntry = gRandom->Integer(fPedTree->GetEntries() - 1);
+    }
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
@@ -71,8 +105,75 @@ HyCalDigitization::HyCalDigitization(const std::string &abbrev, const std::strin
 HyCalDigitization::~HyCalDigitization()
 {
     //
+    if (fPedData){
+        fPedFile->Close();
+        delete fPedFile;
+    }
 }
 
+//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
+void HyCalDigitization::LoadMCCaliConst()
+{
+    ConfigParser parser;
+    std::string fileName = "./database/calibration/new_mc_cali_const.dat";
+    
+    if (!parser.ReadFile(fileName)){
+        std::cout<<"cannot find mc calibration file, using default value 1 and sigma 0"<<std::endl;
+        for (int i=0; i<T_BLOCKS; i++){
+            fMCCaliConst[i] = 1.;
+            fMCCaliSigma[i] = 0.;
+            fResoPar[i][0] = 0.;
+            fResoPar[i][1] = 0.;
+            fResoPar[i][2] = 0.;
+        }
+        return;
+    }
+    int count = 0;
+    while (parser.ParseLine()){
+        double input[8];
+        for (int i=0; i<8; i++) input[i] = parser.TakeFirst().Double();
+        if (fBeamEnergy < 1500){
+            fMCCaliConst[count] = fSmearMode == 0 ? input[0] : input[2];
+            fMCCaliSigma[count] = fSmearMode == 0 ? input[1] : input[3];
+        }
+        else{
+            fMCCaliConst[count] = fSmearMode == 0 ? input[4] : input[6];
+            fMCCaliSigma[count] = fSmearMode == 0 ? input[5] : input[7];
+        }
+        count++;
+        
+    }
+    //parser.CloseFile();
+    
+    if (!parser.ReadFile("./database/hycal_resolution_curve_2terms.dat")){
+        std::cout<<"cannot find hycal_resolution_curve.dat"<<std::endl;
+        exit(0);
+    }
+    
+    while(parser.ParseLine()){
+        std::string channelName = parser.TakeFirst();
+        double input[3];
+        for (int i=0; i<3; i++) input[i] = parser.TakeFirst().Double();
+        
+        int id = -1;
+        
+        if (channelName[0] == 'W' || channelName[0] == 'G'){
+            id = std::stoi(channelName.substr(1, channelName.length() - 1));
+            if (channelName[0] == 'W') id += 1000;
+        }else{
+            id = -1;
+        }
+        
+        if (id <= 0 ) continue;
+        
+        for (int i=0; i<3; i++) fResoPar[id-1][i] = input[i];
+        
+
+    }
+    
+    //parser.CloseFile();
+    
+}
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 void HyCalDigitization::RegisterData(TChain *t)
@@ -103,16 +204,30 @@ int HyCalDigitization::PreStart(uint32_t *buffer, int base_index)
 
 bool HyCalDigitization::ProcessEvent(uint32_t *buffer)
 {
-    //if (fTotalEdep < TRIGGER_THRESHOLD) {
-    //    Clear();
-    //    return false;
-    //}
+    if (fTotalEdep < TRIGGER_THRESHOLD) {
+        std::cout<<fTotalEdep<<std::endl;
+        Clear();
+        return false;
+    }
 
     if (fDMethod == 1) UpdateEnergy();
+    
+    if (fPedData){
+        fPedTree->GetEntry(fPedEntry);
+        fPedEntry++;
+        if (fPedEntry == fPedTree->GetEntries() - 1) fPedEntry = 0;
+        
+        //std::cout<<"event"<<std::endl;
+        //for (int i=0; i<2156; i++) std::cout<<fModulePed[i]<<std::endl;
+    }
 
-    for (int i = 0; i < NModules; i++)
-        FillBuffer(buffer, *(fModuleList[i]), fModuleEdep[i]);
-
+    for (int i = 0; i < NModules; i++){
+        if (fModuleList[i]->IsLeadGlass()){
+            FillBuffer(buffer, *(fModuleList[i]), fModuleTrackL[i]);
+        }else{
+            FillBuffer(buffer, *(fModuleList[i]), fModuleEdep[i]);
+        }
+    }
     Clear();
     return true;
 }
@@ -132,10 +247,9 @@ void HyCalDigitization::Clear()
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
-
 void HyCalDigitization::UpdateEnergy()
 {
-    auto det = fHyCal->GetDetector();
+    /*auto det = fHyCal->GetDetector();
 
     for (int i = 0; i < fN; i++) {
         float fx = fX[i];
@@ -150,7 +264,7 @@ void HyCalDigitization::UpdateEnergy()
         for (int j = 0; j < NModules; j++) {
             auto &hit = fModuleHitList[j];
             double dist = det->QuantizedDist(fx, fy, sid, hit->GetX(), hit->GetY(), hit->GetSectorID());
-            auto profile = fProfile->Get(type, dist, fMomentum[i]);
+            auto profile = fProfile->GetProfile(type, dist, fMomentum[i]);
 
             if (profile.frac > 0)
                 frac[j] = RandGen->Gaus(profile.frac, profile.err);
@@ -164,7 +278,8 @@ void HyCalDigitization::UpdateEnergy()
 
         for (int j = 0; j < NModules; j++)
             fModuleEdep[j] += fMomentum[i] * frac[j] / fracsum;
-    }
+    }*/
+
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
@@ -239,113 +354,58 @@ void HyCalDigitization::FillBuffer(uint32_t *buffer, const PRadHyCalModule &modu
     int index = data_index[pos] + channel;
 
     double ped = RandGen->Gaus(module.GetChannel()->GetPedestal().mean, module.GetChannel()->GetPedestal().sigma);
+    
+    if (fPedData) ped = fModulePed[module.GetID()-1];
+    
+    //std::cout<<module.GetID()<<" "<<ped<<std::endl;
+    
     unsigned short val = 0;
+    
+    double mcConst = fMCCaliConst[module.GetID()-1];
+    double mcSigma = fMCCaliSigma[module.GetID()-1];
 
-    double mcConst = fMCCaliConst[module.GetID() - 1];
-    double mcSigma = fMCCaliSigma[module.GetID() - 1];
-
-    if (!module.GetChannel()->IsDead()) {
+    //ped = module.GetChannel()->GetPedestal().mean; //test
+    
+    if (!module.GetChannel()->IsDead() && edep > 0 && edep < 10000) {
         /*if (module.IsLeadTungstate()) {
-            double reso = (0.026 * TMath::Sqrt(0.73) / TMath::Sqrt(edep / 1000.) + mcSigma);
-
+            double reso = (0.026*TMath::Sqrt(0.73)/TMath::Sqrt(edep/1000.)+mcSigma);
             if (reso < 0.) reso = 0.;
-
-            val = ped + (RandGen->Gaus(edep,  edep * reso)) * (mcConst / module.GetCalibrationFactor());
+            if (module.GetID() == 1491) std::cout<<edep<<" "<<reso<<std::endl;
+            val = ped + (RandGen->Gaus(edep,  edep * reso )) *  (mcConst / module.GetCalibrationFactor());
         } else if (module.IsLeadGlass()) {
-            double reso = (0.053 * TMath::Sqrt(0.73) / TMath::Sqrt(edep / 1000.) + mcSigma);
-
+            double reso = (0.053*TMath::Sqrt(0.73)/TMath::Sqrt(edep/1000.)+mcSigma);
             if (reso < 0.) reso = 0.;
-
-            val = ped + (RandGen->Gaus(edep,  edep * reso)) * (mcConst / module.GetCalibrationFactor());
-        }*/
-
-        double reso = TMath::Sqrt(0.76) * TMath::Sqrt(pow(fResoPar[module.GetID() - 1][0] / TMath::Sqrt(edep / 1000.), 2) +
-                      pow(fResoPar[module.GetID() - 1][1] / (edep / 1000.), 2)            +
-                      pow(fResoPar[module.GetID() - 1][2], 2));
-
+            
+            val = ped + (RandGen->Gaus(edep,  edep * reso )) *  (mcConst / module.GetCalibrationFactor());
+        }
+        */
+        double reso = TMath::Sqrt(0.76)*TMath::Sqrt( pow(fResoPar[module.GetID()-1][0]/TMath::Sqrt(edep/1000.), 2) + 
+                                                     pow(fResoPar[module.GetID()-1][1]/(edep/1000.), 2)            + 
+                                                     pow(fResoPar[module.GetID()-1][2], 2) );
+                
         reso += mcSigma;
 
         if (reso < 0.) reso = 0.;
+        
+        //reso = 0.; //test
 
+        //val = ped + (RandGen->Gaus(edep,  edep * reso )) *  (mcConst / module.GetCalibrationFactor());
 
-        val = ped + (RandGen->Gaus(edep,  edep * reso)) * (mcConst / module.GetCalibrationFactor());
+        //reso = 0.;
+        
+        double tmpval = 0.;
+        if (edep > 10. && reso > 1e-3 && (module.GetID() < 0)) {
+            asyGaussFunc->SetParameters(0., edep*reso*0.5, edep*reso*1.45);
+            tmpval = asyGaussFunc->GetRandom() + edep;
+        }
+        else tmpval = (RandGen->Gaus(edep,  edep * reso ));
 
+        val = ped + tmpval * (mcConst / module.GetCalibrationFactor());
     } else
         val = ped;
 
     buffer[index] = (slot << 27) | (channel << 17) | val;
-}
 
-//....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
-
-void HyCalDigitization::LoadMCCaliConst(double energy)
-{
-    ConfigParser parser;
-    std::string fileName = "./database/calibration/new_mc_cali_const.dat";
-
-    if (!parser.OpenFile(fileName)) {
-        std::cout << "cannot find mc calibration file, using default value 1 and sigma 0" << std::endl;
-
-        for (int i = 0; i < T_BLOCKS; i++) {
-            fMCCaliConst[i] = 1.;
-            fMCCaliSigma[i] = 0.;
-            fResoPar[i][0] = 0.;
-            fResoPar[i][1] = 0.;
-            fResoPar[i][2] = 0.;
-        }
-
-        return;
-    }
-
-    int count = 0;
-
-    while (parser.ParseLine()) {
-        double input[8];
-
-        for (int i = 0; i < 8; i++) input[i] = parser.TakeFirst().Double();
-
-        if (energy < 1500) {
-            fMCCaliConst[count] = fSmearMode == 0 ? input[0] : input[2];
-            fMCCaliSigma[count] = fSmearMode == 0 ? input[1] : input[3];
-        } else {
-            fMCCaliConst[count] = fSmearMode == 0 ? input[4] : input[6];
-            fMCCaliSigma[count] = fSmearMode == 0 ? input[5] : input[7];
-        }
-
-        count++;
-
-    }
-
-    parser.CloseFile();
-
-    if (!parser.OpenFile("./database/hycal_resolution_curve_2terms.dat")) {
-        std::cout << "cannot find hycal_resolution_curve.dat" << std::endl;
-        exit(0);
-    }
-
-    while (parser.ParseLine()) {
-        std::string channelName = parser.TakeFirst();
-        double input[3];
-
-        for (int i = 0; i < 3; i++) input[i] = parser.TakeFirst().Double();
-
-        int id = -1;
-
-        if (channelName[0] == 'W' || channelName[0] == 'G') {
-            id = std::stoi(channelName.substr(1, channelName.length() - 1));
-
-            if (channelName[0] == 'W') id += 1000;
-        } else
-            id = -1;
-
-        if (id <= 0) continue;
-
-        for (int i = 0; i < 3; i++) fResoPar[id - 1][i] = input[i];
-
-
-    }
-
-    parser.CloseFile();
 }
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......

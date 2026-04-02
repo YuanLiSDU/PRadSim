@@ -27,8 +27,8 @@
 void usage(int, char **argv)
 {
     printf("usage: %s [options] FILE_NAME\n", argv[0]);
+    printf("  -e, --energy=1100          Set beam energy (MeV)\n");
     printf("  -l, --list=run.list        Set run list\n");
-    printf("  -r, --run=1288             Set run number\n");
     printf("  -h, --help                 Print usage\n");
 }
 
@@ -36,16 +36,18 @@ void usage(int, char **argv)
 
 int main(int argc, char **argv)
 {
-    int run = 1288;
-    int    sMode = 0;
     std::string list_name;
+    double ei = 2142;
+    int    sMode = 0;
+    int    dataPed = 0;
     bool use_file_list = false;
 
     while (1) {
         static struct option long_options[] = {
             {"help", no_argument, 0, 'h'},
-            {"run",  required_argument, 0, 'r'},
+            {"energy",  required_argument, 0, 'e'},
             {"smear", required_argument, 0, 's'},
+            {"data_pedestal", required_argument, 0, 'p'},
             {"list", required_argument, 0, 'l'},
             {0, 0, 0, 0}
         };
@@ -57,8 +59,14 @@ int main(int argc, char **argv)
             break;
 
         switch (c) {
-        case 'r':
-            run = atoi(optarg);
+        case 'e':
+            ei = atof(optarg);
+
+            if (ei < 1.0) {
+                usage(argc, argv);
+                exit(1);
+            }
+
             break;
 
         case 'h':
@@ -70,11 +78,15 @@ int main(int argc, char **argv)
             list_name = optarg;
             use_file_list = true;
             break;
-
+            
         case 's':
             sMode = atoi(optarg);
             break;
-
+            
+        case 'p':
+            dataPed = atoi(optarg);
+            break;
+            
         case '?':
             // getopt_long already printed an error message
             break;
@@ -135,7 +147,7 @@ int main(int argc, char **argv)
     std::string outf = tf + ".evio";
 
     PRadDigitization *prad_digi = new PRadDigitization(t, outf);
-    prad_digi->RegisterDet(new HyCalDigitization("HC", "config/hycal.conf", run, sMode));
+    prad_digi->RegisterDet(new HyCalDigitization("HC", "config/hycal.conf", ei, sMode, dataPed));
 
     int N = t->GetEntries();
 

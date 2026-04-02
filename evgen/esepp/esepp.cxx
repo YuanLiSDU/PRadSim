@@ -1084,8 +1084,8 @@ for (loop = 0; loop < nev_0; loop++)
 
   if (flag_dat == true)  // Writing the event to the *.dat file
     {
-    if (flag_target == false) fprintf(f0, "%8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g);
-    else fprintf(f0, "%8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf %6.1lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g, zcoord);
+    if (flag_target == false) fprintf(f0, "%11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g);
+    else fprintf(f0, "%11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf %6.1lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g, zcoord);
     }
 
   // The progress status for Rosenbluth events:
@@ -1174,8 +1174,8 @@ for (loop = 0; loop < nev_e; loop++)
 
   if (flag_dat == true)  // Writing the event to the *.dat file
     {
-    if (flag_target == false) fprintf(fe, "%8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g);
-    else fprintf(fe, "%8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf %6.1lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g, zcoord);
+    if (flag_target == false) fprintf(fe, "%11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g);
+    else fprintf(fe, "%11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf %6.1lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g, zcoord);
     }
 
   // The progress status for e-/mu- events:
@@ -1267,8 +1267,8 @@ for (loop = 0; loop < nev_p; loop++)
 
   if (flag_dat == true)  // Writing the event to the *.dat file
     {
-    if (flag_target == false) fprintf(fp, "%8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g);
-    else fprintf(fp, "%8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf %8.2lf %6.4lf %7.4lf %6.1lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g, zcoord);
+    if (flag_target == false) fprintf(fp, "%11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g);
+    else fprintf(fp, "%11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf %11.5lf %10.8lf %11.8lf %6.1lf\n", 1000.*E_lf, theta_l, phi_l, 1000.*E_p, theta_p, phi_p, 1000.*E_g, theta_g, phi_g, zcoord);
     }
 
   // The progress status for e+/mu+ events:
